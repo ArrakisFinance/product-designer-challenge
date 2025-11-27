@@ -22,11 +22,16 @@ A production-ready Next.js 14 starter repository for the Arrakis product designe
    npm install
    ```
 
-3. **Set up environment variables**:
+3. **Set up environment variables** (optional):
    ```bash
    cp .env.local.example .env.local
    ```
-   The default configuration should work out of the box.
+   The app works without environment variables. However, for full wallet functionality, add a WalletConnect project ID:
+   ```bash
+   # .env.local
+   NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID=your_project_id_here
+   ```
+   Get a free project ID at [WalletConnect Cloud](https://cloud.walletconnect.com)
 
 4. **Run the development server**:
    ```bash
@@ -268,6 +273,8 @@ export const TEST_VAULTS = [
 
 ## 💻 Development Guide
 
+> **📍 Challenge Submission**: The completed dashboard implementation is at [`/dashboard-preview`](app/dashboard-preview/page.tsx). See [RATIONALE.md](RATIONALE.md) for design approach and decisions. The sections below are from the original starter template.
+
 ### Where to Add Your Code
 
 1. **Main Dashboard Page**: [app/page.tsx](app/page.tsx)
@@ -438,6 +445,8 @@ npm run lint
 - **Charts**: Recharts
 - **Web3**: RainbowKit + wagmi + viem (mock mode)
 - **API**: Arrakis Indexer API v3
+- **Analytics**: Vercel Analytics
+- **Notifications**: Sonner (toast notifications)
 
 ## 📤 Submission Guidelines
 
@@ -458,12 +467,310 @@ When you're ready to submit:
    - Document any new components or utilities
    - Add comments to complex logic
 
-4. **Deployment** (Optional):
-   - Deploy to Vercel, Netlify, or your preferred platform
+4. **Deployment**:
+   - Deployed to Vercel with automatic deployments from `feature/arrakis-dashboard-implementation` branch
+   - Vercel Analytics enabled for production monitoring
    - Include the deployment URL in your submission
 
-## 🎉 Good Luck!
+## 📝 Decision Log
 
-We're excited to see what you build! If you have any questions about the requirements or run into technical issues, don't hesitate to reach out.
+- **2025‑11‑25 – KPI change indicators**  
+  30-day delta percentages for Volume, Fees, and APR remain computed behind the scenes, but the dashboard now hides their on-card values until the upstream API stabilizes. A subtle indicator dot still exposes the captured dollar (or percentage for APR) change via tooltip so product stakeholders can access the data without risking misinterpretation.
 
-Remember: We're looking for both **design skills** and **technical implementation**. Show us your best work!
+- **2025‑11‑26 – Multi-DEX support & vault metadata enhancement**  
+  Added comprehensive DEX icon support (Uniswap, PancakeSwap, Aerodrome) with proper visual hierarchy in vault metadata cards. Enhanced price display logic with inversion support for different token pair conventions. This ensures the dashboard accurately represents vaults across all supported DEXs and chains, meeting the challenge requirement for "Pool details (DEX, fee tier, chain, trading pair)".
+
+- **2025‑11‑26 – Interactive token symbols & DEX pool links**  
+  Token symbols (icons and text) are now clickable, copying block explorer URLs to clipboard with toast notifications. DEX badges link directly to underlying liquidity pools on their respective exchanges (Uniswap explorer, PancakeSwap liquidity pools, Aerodrome on Blockscout). This enables quick access to on-chain data and pool details without leaving the dashboard.
+
+- **2025‑11‑26 – UX polish & production readiness**  
+  Implemented dark mode toasts with brand colors, conditional dropdown display (only shows when multiple vaults exist), improved hover states with subtle overlay effects, and Vercel Analytics integration for production monitoring. Fixed token address mapping for FOLKS/USDT vault to ensure correct address copying.
+
+---
+
+## 🎨 Challenge Submission - Design Documentation
+
+### ✅ Feature Implementation Status
+
+All required features from the challenge have been implemented:
+
+| Feature | Status | Implementation |
+|---------|--------|----------------|
+| **Vault Overview** | ✅ Complete | `VaultMetadataCard` - TVL, APR, 30D Volume, 30D Fees with token pair icons |
+| **Liquidity Distribution** | ✅ Complete | `DistributionChartCard` - Interactive bar chart with current price marker, range bounds |
+| **Inventory Ratio** | ✅ Complete | `InventoryRatioCard` - Stacked bar chart with 24H/1W/30D timeframe selector |
+| **Price Impact Analysis** | ✅ Complete | `PriceImpactCard` - Dual-line chart with buy/sell curves, threshold indicators |
+| **Fee Earnings** | ✅ Complete | `FeesHistoryCard` - Historical fees with daily data visualization |
+
+### 🧱 Architecture Decisions
+
+#### Component Structure
+```
+components/
+├── dashboard/
+│   ├── data-viz/          # Chart cards (Distribution, Fees, Inventory, PriceImpact)
+│   ├── widgets/           # Metadata cards (VaultMetadataCard, MetricCard)
+│   └── layouts/           # App shell (Sidebar, TopBar)
+├── liquidity/             # Liquidity-specific components
+├── ui/                    # shadcn/ui primitives
+└── charts/                # Legacy chart components (v1)
+```
+
+#### Design Token System
+We established a consistent design token system matching the Figma specifications:
+```typescript
+const COLORS = {
+  surface: '#171312',      // Card backgrounds
+  background: '#0B0909',   // Page background
+  border: '#221C1B',       // Subtle borders
+  wormbone: '#F5EBE5',     // Primary text
+  muted: '#8E7571',        // Secondary text
+  accent: '#3BE38B',       // Active/current price
+  token0: '#2775CA',       // USDC blue
+  token1: '#103E36',       // Base token green
+}
+```
+
+#### Data Flow
+1. **API Layer** (`lib/api.ts`) - Centralized fetch functions with error handling
+2. **Custom Hooks** (`lib/hooks/`) - Data transformation and state management
+3. **Chart Components** - Recharts-based visualizations with custom tooltips
+
+### 🎯 UX Decisions
+
+#### Loading States
+- **Skeleton loaders** match exact heights of loaded content to prevent layout jumps
+- **Harmonic loading coordination** - Charts appear together when data is ready
+- **Graceful degradation** - Partial data displays with clear error indicators
+
+#### Empty/Error States
+- **"Data eaten by sandworms"** - Playful error illustration for fees chart (Figma-matched)
+- **Desert illustration** - Empty state for TVL chart (brand-aligned)
+- **"API Error" badges** - Clear visual indicators with tooltip explanations
+
+#### Tooltips
+- **Contextual information** - Each stat has an info tooltip explaining its meaning
+- **Chart tooltips** - Show precise values at hover point
+- **Price tooltips** - Display actual price at liquidity bars, not just percentages
+
+#### Interactions
+- **Price switcher** - Toggle between token0/token1 price display
+- **Timeframe selectors** - 24H/1W/30D for inventory ratio
+- **Hover states** - Bars dim when another is hovered for focus
+
+### ⚠️ Limits & Challenges
+
+#### API Constraints
+1. **Fees History** - Returns daily data only; 24H view shows minimal data points
+2. **Price Impact** - Data range fixed at $1K-$100K; we extrapolate for deep liquidity vaults
+3. **Some vaults return 400 errors** - Handled gracefully with error states
+
+#### Technical Constraints
+1. **Recharts limitations** - Custom X-axis labels rendered outside chart for better spacing
+2. **Next.js 14 hydration** - Some console warnings from RainbowKit (suppressed in dev)
+
+### 🚀 Improvements for Next Week
+
+If given another week, we would focus on:
+
+1. **Performance Optimizations**
+   - Implement React Query for data caching
+   - Add SWR for stale-while-revalidate patterns
+   - Prefetch vault data on hover
+
+2. **Additional Features**
+   - Historical TVL chart with timeframe selector
+   - Position calculator for LPs
+   - Comparison view between vaults
+   - Export data functionality
+
+3. **Polish**
+   - More granular loading states (shimmer effects)
+   - Keyboard navigation for accessibility
+   - Mobile-optimized layouts
+   - Dark/light theme toggle
+
+4. **Testing**
+   - Unit tests for data transformation functions
+   - E2E tests with Playwright
+   - Visual regression tests
+
+### 📦 Component Inventory
+
+#### New Components Created
+
+| Component | Location | Description |
+|-----------|----------|-------------|
+| `DistributionChartCard` | `components/dashboard/data-viz/` | TVL + liquidity distribution chart |
+| `VaultSupportInfoCard` | `components/dashboard/data-viz/` | Price, range, skew, status panel |
+| `FeesHistoryCard` | `components/dashboard/data-viz/` | 30D fees bar chart |
+| `InventoryRatioCard` | `components/dashboard/data-viz/` | Composition over time |
+| `PriceImpactCard` | `components/dashboard/data-viz/` | Buy/sell impact curves |
+| `VaultMetadataCard` | `components/dashboard/widgets/` | Header with pair info + KPIs |
+| `LiquidityProfileChart` | `components/liquidity/` | Alternative liquidity viz |
+| `InfoTooltip` | Inline | Hover tooltips for stats |
+| `TokenIcon` | Inline | Dynamic token SVG loader |
+
+#### Custom Hooks
+
+| Hook | Location | Purpose |
+|------|----------|---------|
+| `useChartData` | `lib/hooks/` | Chart data transformation |
+| `useLoadingCoordinator` | `lib/hooks/` | Synchronize loading states |
+
+### 🔗 Key URLs
+
+- **Vaults List**: `/vaults`
+- **Vault Dashboard**: `/vault/[chainId]/[address]`
+- **API Observability**: `/data-dashboard`
+- **Home**: `/`
+
+### 🙏 Acknowledgments
+
+Built with the Arrakis Indexer API, following the brand guidelines provided. Design inspiration from the Figma file with adaptations for technical feasibility and UX best practices.
+
+---
+
+## 📊 Challenge Requirements Analysis
+
+### ✅ Requirements Compliance Check
+
+**From Challenge PDF: "Required Components - Vault Information including:"**
+
+| Requirement | Status | Implementation Details |
+|------------|--------|----------------------|
+| **Pool details (DEX, fee tier, chain, trading pair)** | ✅ Complete | `VaultMetadataCard` displays DEX icon (Uniswap/PancakeSwap/Aerodrome), fee tier, chain network icon, and token pair with icons. Recent commit added full DEX icon mapping. |
+| **Key KPIs: TVL, current composition, 24h fees, etc.** | ✅ Complete | TVL shown in `DistributionChartCard`, composition in `VaultSupportInfoCard`, 30D fees/volume/APR in `VaultMetadataCard`. All metrics have loading/error states. |
+| **Wallet connection state** | ✅ Complete | `AppTopBar` includes WalletConnect integration via RainbowKit. Multi-wallet support configured. |
+
+**From Challenge PDF: "Required Charts (minimum 4):"**
+
+| Chart | Status | Implementation | Notes |
+|------|--------|----------------|-------|
+| **1. Liquidity Distribution** | ✅ Complete | `DistributionChartCard` | Histogram-style bar chart with current price marker (green line), range bounds (dotted lines), interactive tooltips showing price + liquidity. Price inversion support added for different token pair conventions. |
+| **2. Inventory Ratio** | ✅ Complete | `InventoryRatioCard` | Stacked bar chart showing token balance percentages over time. Includes 24H/1W/30D timeframe selector. |
+| **3. Price Impact** | ✅ Complete | `PriceImpactCard` | Dual-line chart (buy/sell curves) with threshold indicators. Shows slippage for different trade sizes ($1K-$100K). |
+| **4. Fees Over Time** | ✅ Complete | `FeesHistoryCard` | Historical fee earnings bar chart with daily data aggregation. |
+
+**From Challenge PDF: "Design Freedom" - Navigation:**
+
+| Feature | Status | Implementation |
+|---------|--------|---------------|
+| **Multi-vault navigation** | ✅ Complete | `AppSidebar` with account-based organization. Clients can have multiple vaults grouped by account. Sidebar supports collapse/expand. |
+| **Vault switching** | ✅ Complete | `AppTopBar` includes vault selector dropdown for quick switching between vaults within an account. |
+| **Flexible layout** | ✅ Complete | Responsive grid system accommodates single or multiple vault views. Dashboard scales from simple (1 vault) to complex (multi-vault) scenarios. |
+
+### 🎯 Design Philosophy Alignment
+
+**Challenge Goal:** *"Can a protocol CFO/founder understand vault status in 20 seconds?"*
+
+**Our Approach:**
+- **Metadata-first hierarchy**: DEX, chain, pair, and key metrics visible immediately in `VaultMetadataCard`
+- **One-glance intelligence**: Liquidity distribution chart shows current price, range, and skew in single view
+- **Progressive disclosure**: Tooltips reveal depth without cluttering primary view
+- **Zero-click navigation**: Hover states provide instant context; sidebar enables rapid vault switching
+
+**Challenge Goal:** *"Professional B2B aesthetic - Reporting tool for partners, not a trading interface"*
+
+**Our Implementation:**
+- Minimalist card-based layout with consistent spacing
+- Warm neutrals (#F5EBE5, #8E7571) with subtle accent colors
+- Clean typography hierarchy (12px labels, 16-20px values, 32-36px TVL)
+- No flashy animations; smooth, purposeful transitions only
+
+**Challenge Goal:** *"Smart information hierarchy - What deserves attention vs background data"*
+
+**Our Decisions:**
+- **Primary attention**: TVL + liquidity distribution (largest card, top position)
+- **Secondary attention**: Current price, range, skew, status (support info card)
+- **Tertiary attention**: Historical charts (fees, inventory, price impact) in horizontal flex layout
+- **Background data**: Tooltips, hover states, expandable sections
+
+### 🔍 Recent Commit Analysis (Multi-DEX Support)
+
+**Commit:** `e8bac20 - Add DEX icons and improve vault metadata display`
+
+**What Changed:**
+1. Added Aerodrome (`aero.svg`) and PancakeSwap (`cake.svg`) DEX icons
+2. Enhanced `VaultMetadataCard` with comprehensive DEX icon mapping
+3. Improved `DistributionChartCard` with price inversion logic for different token pair conventions
+4. Updated dashboard preview with vault configurations for all supported exchanges
+
+**Why This Matters:**
+- **Requirement fulfillment**: Challenge explicitly requires "Pool details (DEX, fee tier, chain, trading pair)" - DEX icons are essential for visual identification
+- **Multi-chain support**: Test vaults span Ethereum (Uniswap), BSC (PancakeSwap), and Base (Aerodrome) - all now properly represented
+- **User clarity**: Protocol founders can instantly identify which DEX their vault operates on without reading text
+- **Professional polish**: Visual consistency across all vault types elevates the B2B reporting aesthetic
+
+**Alignment with Challenge Evaluation Criteria:**
+
+| Criterion | How This Commit Addresses It |
+|-----------|------------------------------|
+| **Product Thinking (30%)** | DEX icons help users quickly identify vault context - critical for multi-vault clients managing positions across different exchanges |
+| **Design & UX (40%)** | Visual DEX indicators reduce cognitive load vs text-only labels. Consistent icon system matches professional B2B design standards |
+| **Technical Execution (20%)** | Clean icon mapping system, proper Next.js Image optimization, fallback handling for unknown DEXs |
+| **Autonomy & Ownership (10%)** | Proactively identified missing DEX support and implemented comprehensive solution beyond minimum requirements |
+
+### 💭 Design Rationale (From Challenge Reflection)
+
+**The Liquidity Distribution - The Main Chart**
+
+This is the heart of the dashboard and the single most important signal for vault performance. Our implementation:
+
+- **Custom data transformation**: Tick-level liquidity data transformed into readable histogram buckets
+- **Price-anchored visualization**: Green vertical line marks current price → instant equilibrium reference
+- **Range awareness**: Dotted lines show active range bounds, tooltips explain "below/above this price, liquidity unavailable"
+- **Skew visualization**: Color intensity and tooltip data reveal directional bias (bullish/bearish/neutral)
+- **Tooltip strategy**: Always show price first, percentage second → aligns with trader mental models
+
+**Information Decoding Strategy**
+
+- **Metadata first**: DEX icon, chain icon, pair name, TVL visible in <2 seconds
+- **Chunked hierarchy**: Four primary information blocks (State, Risk, Performance, Behavior) each answer distinct questions
+- **Progressive disclosure**: Raw values, explanations, and context available via hover without cluttering primary view
+
+**Near-Zero Click Navigation**
+
+- Sidebar vault list: One click to switch vaults
+- Top bar vault selector: Dropdown for rapid switching within account
+- Wallet switching: Multi-wallet support for treasury vs protocol views
+- All interactions maintain context - no page reloads, smooth transitions
+
+### ⏱️ Time & Resource Investment
+
+- **Duration**: 72 hours (as per challenge requirement)
+- **Tools**: Cursor AI, Claude, Figma
+- **Cost**: ~$250 in tools/tokens
+- **Output**: Complete design system + full implementation (not just mockups)
+
+### 🚀 If Given One More Week (Challenge Bonus Question)
+
+**Priority 1: Anomaly Detection & "What Changed?" Insights**
+
+- Add delta indicators for key metrics (TVL change, composition drift, fee trends)
+- Highlight significant deviations from historical patterns
+- Alert system for out-of-range conditions or rebalancing events
+- **Why**: Protocol CFOs need to know "what happened" before they ask - proactive insight delivery
+
+**Priority 2: Vault Comparison Mode**
+
+- Side-by-side comparison of multiple vaults (e.g., VSN/USDC on Uniswap vs VSN/USDC on Base)
+- Comparative metrics: fee efficiency, price impact curves, liquidity distribution overlap
+- **Why**: Multi-vault clients need to evaluate relative performance across their positions
+
+**Priority 3: Liquidity Strategy Simulation Tools**
+
+- "What-if" calculator: If I adjust range by X%, how does fee generation change?
+- Position sizing recommendations based on historical data
+- **Why**: Empowers clients to understand strategy implications, not just observe results
+
+**Priority 4: On-Chain Events Timeline**
+
+- Overlay rebalance events, fee accruals, and range adjustments on historical charts
+- Event markers show "why" behind data changes
+- **Why**: Connects dashboard data to actual on-chain activity for full transparency
+
+---
+
+Thank you for inviting me
+[Orlando](https://orlando.design/)

@@ -1,8 +1,9 @@
 import type { Metadata } from 'next'
 import { Inter } from 'next/font/google'
 import './globals.css'
-import '@rainbow-me/rainbowkit/styles.css'
 import { Providers } from '@/components/providers'
+import { Toaster } from 'sonner'
+import { Analytics } from '@vercel/analytics/next'
 
 const inter = Inter({ subsets: ['latin'] })
 
@@ -22,6 +23,17 @@ export default function RootLayout({
     <html lang="en" className="dark">
       <body className={inter.className}>
         <Providers>{children}</Providers>
+        <Analytics />
+        <Toaster 
+          theme="dark"
+          toastOptions={{
+            style: {
+              background: '#171312',
+              border: '1px solid #221C1B',
+              color: '#F5EBE5',
+            },
+          }}
+        />
       </body>
     </html>
   )

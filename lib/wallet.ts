@@ -1,28 +1,37 @@
 /**
  * Wallet Configuration with RainbowKit
  *
- * This file sets up the wallet connection using RainbowKit in MOCK MODE.
- * This means users can connect without a real wallet for testing purposes.
+ * This file sets up the wallet connection using RainbowKit.
+ * WalletConnect is disabled to avoid connection errors in demo mode.
  */
 
 'use client'
 
-import { getDefaultConfig } from '@rainbow-me/rainbowkit'
+import { createConfig, http } from 'wagmi'
 import { mainnet, base, arbitrum } from 'wagmi/chains'
+import { injected } from 'wagmi/connectors'
 
 /**
- * Wagmi configuration with RainbowKit
+ * Wagmi configuration WITHOUT WalletConnect
  *
  * This configuration includes:
  * - Ethereum mainnet (for vault data)
  * - Base and Arbitrum (for potential multi-chain support)
- * - Mock connectors for demo purposes
+ * - Only injected wallets (MetaMask, etc.) - no WalletConnect
+ * 
+ * This avoids WalletConnect WebSocket errors when no project ID is configured.
  */
-export const config = getDefaultConfig({
-  appName: 'Arrakis Vault Dashboard',
-  projectId: process.env.NEXT_PUBLIC_WALLETCONNECT_PROJECT_ID || 'arrakis-product-designer-challenge',
+export const config = createConfig({
   chains: [mainnet, base, arbitrum],
-  ssr: true, // Enable server-side rendering
+  connectors: [
+    injected(), // Only use injected wallets (MetaMask, etc.)
+  ],
+  transports: {
+    [mainnet.id]: http(),
+    [base.id]: http(),
+    [arbitrum.id]: http(),
+  },
+  ssr: true,
 })
 
 /**

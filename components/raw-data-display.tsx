@@ -25,10 +25,10 @@ export function RawDataDisplay({
   const [isExpanded, setIsExpanded] = React.useState(defaultExpanded)
 
   return (
-    <div className="mt-4 border border-slate-700 rounded-md overflow-hidden">
+    <div className="mt-4 border border-white/[0.08] rounded-md overflow-hidden">
       <button
         onClick={() => setIsExpanded(!isExpanded)}
-        className="w-full px-4 py-2 bg-slate-800 hover:bg-slate-700 text-left text-sm font-medium flex items-center justify-between transition-colors"
+        className="w-full px-4 py-2 bg-black/40 hover:bg-black/60 text-left text-sm font-medium flex items-center justify-between transition-colors text-white"
       >
         <span>{title}</span>
         {isExpanded ? (
@@ -39,9 +39,9 @@ export function RawDataDisplay({
       </button>
 
       {isExpanded && (
-        <div className="p-4 bg-slate-950">
+        <div className="p-4 bg-black">
           <pre className="text-xs overflow-x-auto">
-            <code className="text-green-400">
+            <code className="text-[#EC9117]">
               {JSON.stringify(data, null, 2)}
             </code>
           </pre>
